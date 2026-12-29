@@ -16,3 +16,5 @@ dist/
 
 # Local database backups
 backups/
+
+staticfiles/
