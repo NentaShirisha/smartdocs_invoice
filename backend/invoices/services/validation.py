@@ -39,27 +39,47 @@ def find_calculation_errors(invoice):
     subtotal = invoice.subtotal
     tax = invoice.tax_amount
     total = invoice.total_amount
+    discount = invoice.discount_amount or 0
+    round_off = invoice.round_off or 0
 
-    if None not in (subtotal, tax, total) and subtotal + tax != total:
-        errors.append(
-            f"Calculation mismatch: subtotal {subtotal} plus tax {tax} "
-            f"does not equal total {total}."
-        )
+    if abs(round_off) > 1:
+        errors.append(f"Calculation mismatch: round off {round_off} is more than 1.")
+
+    if None not in (subtotal, tax, total):
+        # The subtotal may be shown before or after the discount.
+        expected = {subtotal + tax, subtotal + tax - discount}
+        if invoice.tax_inclusive:
+            expected |= {subtotal, subtotal - discount}
+        if total not in {value + round_off for value in expected}:
+            details = f"subtotal {subtotal} plus tax {tax}"
+            if discount:
+                details += f" minus discount {discount}"
+            errors.append(f"Calculation mismatch: {details} does not equal total {total}.")
 
     items = invoice.line_items.all()
     for item in items:
-        if abs(item.quantity * item.unit_price - item.amount) > Decimal("0.01"):
+        difference = item.quantity * item.unit_price - item.amount
+        # With a stated discount, a line may cost less than quantity x price.
+        if abs(difference) > Decimal("0.01") and not (discount and difference > 0):
             errors.append(
                 f"Calculation mismatch: {item.quantity} x {item.unit_price} "
                 f"does not equal {item.amount} for '{item.description}'."
             )
 
     amounts = [item.amount for item in items]
-    if amounts and subtotal is not None and sum(amounts) != subtotal:
-        errors.append(
-            f"Calculation mismatch: line items add up to {sum(amounts)}, "
-            f"but the subtotal is {subtotal}."
-        )
+    if amounts and subtotal is not None:
+        allowed = {subtotal}
+        if total is not None and (discount or invoice.tax_inclusive):
+            allowed.add(total - round_off)
+        if discount:
+            allowed.add(subtotal - discount)
+            if tax is not None:
+                allowed.add(subtotal + tax)
+        if sum(amounts) not in allowed:
+            errors.append(
+                f"Calculation mismatch: line items add up to {sum(amounts)}, "
+                f"but the subtotal is {subtotal}."
+            )
 
     return errors
 
@@ -96,7 +116,7 @@ def validate_invoice(invoice):
     reasons = []
 
     if invoice.extraction_error:
-        if invoice.extracted_text:
+        if invoice.extracted_text or invoice.read_from_file:
             # Safe messages written by the AI extraction step.
             reasons += invoice.extraction_error.splitlines()
         else:

@@ -28,6 +28,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "subtotal",
             "tax_amount",
             "total_amount",
+            "discount_amount",
+            "round_off",
+            "tax_inclusive",
             "currency",
             "invoice_file",
             "status",
@@ -88,6 +91,9 @@ class InvoiceCorrectionSerializer(serializers.ModelSerializer):
             "subtotal",
             "tax_amount",
             "total_amount",
+            "discount_amount",
+            "round_off",
+            "tax_inclusive",
             "line_items",
         ]
 

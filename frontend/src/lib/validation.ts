@@ -29,13 +29,17 @@ export function findDuplicates(invoice: InvoiceRecord, all: InvoiceRecord[]): In
     (other) =>
       other.key !== invoice.key &&
       other.isDemo === invoice.isDemo &&
+      // Only the later copy is the duplicate; the first one is the original.
+      other.id < invoice.id &&
       norm(other.vendor_name) === norm(invoice.vendor_name) &&
       norm(other.invoice_number) === norm(invoice.invoice_number),
   )
 }
 
 export function isDuplicate(invoice: InvoiceRecord, all: InvoiceRecord[]): boolean {
-  return findDuplicates(invoice, all).length > 0 || invoice.review_reasons.some((r) => /duplicate/i.test(r))
+  // The server decides for real invoices; the browser check is for demo data.
+  if (invoice.isDemo && findDuplicates(invoice, all).length > 0) return true
+  return invoice.review_reasons.some((r) => /duplicate/i.test(r))
 }
 
 function mathCheck(invoice: InvoiceRecord): Check {
@@ -43,6 +47,14 @@ function mathCheck(invoice: InvoiceRecord): Check {
   const { subtotal, tax_amount, total_amount, line_items } = invoice
   const problems: string[] = []
   let compared = false
+
+  // Discounts and tax-inclusive prices are handled by the server, so trust it.
+  if (!invoice.isDemo) {
+    const mismatches = invoice.review_reasons.filter((r) => r.startsWith('Calculation mismatch'))
+    if (mismatches.length) return { ...base, result: 'error', detail: mismatches.join(' ') }
+    if (subtotal && tax_amount && total_amount) return { ...base, result: 'pass', detail: 'Amounts add up.' }
+    return { ...base, result: 'pending', detail: 'Not enough amounts to compare.' }
+  }
 
   if (subtotal && tax_amount && total_amount) {
     compared = true

@@ -18,6 +18,9 @@ export interface Invoice {
   subtotal: string | null
   tax_amount: string | null
   total_amount: string | null
+  discount_amount?: string | null
+  round_off?: string | null
+  tax_inclusive?: boolean
   currency: string
   invoice_file: string | null
   status: InvoiceStatus
@@ -34,6 +37,7 @@ export type InvoiceCorrection = Pick<
   Invoice,
   | 'vendor_name' | 'invoice_number' | 'invoice_date' | 'due_date'
   | 'currency' | 'subtotal' | 'tax_amount' | 'total_amount'
+  | 'discount_amount' | 'round_off' | 'tax_inclusive'
 > & { line_items: Omit<LineItem, 'id'>[] }
 
 export interface InvoiceRecord extends Invoice {

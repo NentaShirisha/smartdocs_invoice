@@ -32,6 +32,19 @@ class Invoice(models.Model):
         null=True, blank=True
     )
 
+    discount_amount = models.DecimalField(
+        max_digits=12, decimal_places=2,
+        null=True, blank=True
+    )
+
+    round_off = models.DecimalField(
+        max_digits=12, decimal_places=2,
+        null=True, blank=True
+    )
+
+    # True only when the invoice says its prices already include tax.
+    tax_inclusive = models.BooleanField(default=False)
+
     currency = models.CharField(max_length=10, default="INR")
 
     uploaded_by = models.ForeignKey(
@@ -56,6 +69,8 @@ class Invoice(models.Model):
 
     extracted_text = models.TextField(blank=True)
     extraction_error = models.TextField(blank=True)
+    # The AI read the scan or image itself, so there is no extracted text.
+    read_from_file = models.BooleanField(default=False)
 
     # Set only by the human review action. It does not approve payment.
     reviewed_at = models.DateTimeField(null=True, blank=True)
@@ -70,7 +85,9 @@ class Invoice(models.Model):
         """True when text or AI extraction failed and nobody has corrected it."""
         if self.status == "processing" or self.corrected_at or not self.extraction_error:
             return False
-        return not self.extracted_text or self.extraction_error.startswith("AI extraction")
+        if self.extracted_text or self.read_from_file:
+            return self.extraction_error.startswith("AI extraction")
+        return True
 
     def __str__(self):
         return f"{self.vendor_name} - {self.invoice_number}"

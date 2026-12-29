@@ -12,6 +12,8 @@ const HEADER_FIELDS = [
   ['currency', 'Currency', 'text'],
   ['subtotal', 'Subtotal', 'number'],
   ['tax_amount', 'Tax', 'number'],
+  ['discount_amount', 'Discount', 'number'],
+  ['round_off', 'Round off', 'number'],
   ['total_amount', 'Total', 'number'],
 ] as const
 
@@ -40,6 +42,7 @@ export function EditInvoiceForm({ invoice, onSaved, onCancel }: Props) {
   const [rows, setRows] = useState<Row[]>(() =>
     (invoice.line_items ?? []).map(({ id, ...item }) => ({ ...item, key: String(id) })),
   )
+  const [taxInclusive, setTaxInclusive] = useState(invoice.tax_inclusive ?? false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -63,6 +66,9 @@ export function EditInvoiceForm({ invoice, onSaved, onCancel }: Props) {
           subtotal: header.subtotal || null,
           tax_amount: header.tax_amount || null,
           total_amount: header.total_amount || null,
+          discount_amount: header.discount_amount || null,
+          round_off: header.round_off || null,
+          tax_inclusive: taxInclusive,
           line_items: rows.map(({ description, quantity, unit_price, amount }) => ({ description, quantity, unit_price, amount })),
         }),
       )
@@ -89,6 +95,11 @@ export function EditInvoiceForm({ invoice, onSaved, onCancel }: Props) {
             </label>
           ))}
         </div>
+
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
+          Prices already include tax
+        </label>
 
         <fieldset className="space-y-3">
           <legend className="mb-2 text-sm font-semibold text-slate-900">Line items</legend>

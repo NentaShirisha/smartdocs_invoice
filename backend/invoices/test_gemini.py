@@ -209,8 +209,8 @@ class GeminiUploadTests(SignedInTestCase):
         self.client_class.assert_not_called()
         self.assert_flagged(data, "not configured")
 
-    def test_no_document_text_makes_no_request(self):
-        self.extract_text.return_value = "   "
+    def test_damaged_file_makes_no_request(self):
+        self.extract_text.side_effect = ValueError("broken file")
 
         data = self.upload()
 

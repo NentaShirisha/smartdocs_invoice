@@ -117,7 +117,9 @@ export function InvoiceDetails({ recordKey }: { recordKey: string }) {
             </dl>
             <dl className="space-y-2 border-t border-slate-200 p-5 text-sm tabular-nums">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(invoice.subtotal)}</dd></div>
-              <div className="flex justify-between"><dt>Tax</dt><dd>{money(invoice.tax_amount)}</dd></div>
+              <div className="flex justify-between"><dt>Tax{invoice.tax_inclusive ? ' (included in prices)' : ''}</dt><dd>{money(invoice.tax_amount)}</dd></div>
+              {invoice.discount_amount && <div className="flex justify-between"><dt>Discount</dt><dd>{money(invoice.discount_amount)}</dd></div>}
+              {invoice.round_off && <div className="flex justify-between"><dt>Round off</dt><dd>{money(invoice.round_off)}</dd></div>}
               <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{money(invoice.total_amount)}</dd></div>
             </dl>
           </Card>

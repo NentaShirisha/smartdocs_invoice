@@ -25,23 +25,22 @@ logger = logging.getLogger(__name__)
 
 
 def run_extraction(invoice):
-    """Read the text, extract fields with AI, then validate. Never raises for bad files."""
+    """Read the file, extract fields with AI, then validate. Never raises for bad files."""
+    readable = True
     if not invoice.extracted_text:
         try:
-            text = extract_invoice_text(invoice.invoice_file.path)
-
-            if not text.strip():
-                invoice.extraction_error = "No readable text found."
-            else:
-                # PostgreSQL text columns cannot hold NUL characters.
-                invoice.extracted_text = text.replace("\x00", "")
-
+            # PostgreSQL text columns cannot hold NUL characters.
+            invoice.extracted_text = extract_invoice_text(
+                invoice.invoice_file.path
+            ).replace("\x00", "").strip()
+            invoice.read_from_file = not invoice.extracted_text
         except Exception as error:
+            readable = False
             invoice.extraction_error = str(error)
 
         invoice.save()
 
-    if invoice.extracted_text:
+    if readable:
         try:
             extract_into(invoice)
         except GeminiExtractionError as error:
