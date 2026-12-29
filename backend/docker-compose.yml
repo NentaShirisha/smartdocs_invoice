@@ -1,0 +1,17 @@
+
+services:
+  db:
+    image: postgres:16
+    container_name: smartdocs_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: smartdocs_db
+      POSTGRES_USER: smartdocs_user
+      POSTGRES_PASSWORD: smartdocs_siri
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
