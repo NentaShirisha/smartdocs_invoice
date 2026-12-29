@@ -1,9 +1,27 @@
 import axios from 'axios'
 import type { Invoice, InvoiceCorrection } from '../types/invoice'
+import { getToken, UNAUTHORIZED_EVENT } from './session'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000/api'
 
-const client = axios.create({ baseURL: API_BASE_URL, timeout: 120_000 })
+export const client = axios.create({ baseURL: API_BASE_URL, timeout: 120_000 })
+
+client.interceptors.request.use((config) => {
+  const token = getToken()
+  // Never send the token to any host other than our API.
+  const target = new URL(config.url ?? '', API_BASE_URL)
+  if (token && target.origin === new URL(API_BASE_URL).origin) {
+    config.headers.Authorization = `Token ${token}`
+  }
+  return config
+})
+
+client.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 401) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+  }
+  return Promise.reject(error)
+})
 
 /** True when the backend answered but the endpoint has not been built yet. */
 export function isEndpointMissing(error: unknown): boolean {

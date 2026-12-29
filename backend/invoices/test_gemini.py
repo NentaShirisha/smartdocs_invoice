@@ -11,9 +11,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from google.genai import errors
-from rest_framework.test import APITestCase
 
 from .models import Invoice
+from .tests import SignedInTestCase
 
 MEDIA = tempfile.mkdtemp(prefix="smartdocs-gemini-test-")
 CLIENT = "invoices.services.gemini_extractor.genai.Client"
@@ -43,7 +43,7 @@ def payload(**overrides):
 
 
 @override_settings(MEDIA_ROOT=MEDIA, GEMINI_API_KEY="test-key")
-class GeminiUploadTests(APITestCase):
+class GeminiUploadTests(SignedInTestCase):
 
     @classmethod
     def tearDownClass(cls):
@@ -51,6 +51,7 @@ class GeminiUploadTests(APITestCase):
         shutil.rmtree(MEDIA, ignore_errors=True)
 
     def setUp(self):
+        super().setUp()
         client = patch(CLIENT)
         text = patch("invoices.views.extract_invoice_text", return_value=TEXT)
         self.client_class = client.start()

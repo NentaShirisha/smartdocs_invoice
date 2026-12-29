@@ -1,5 +1,6 @@
-import { FileText, LayoutDashboard, Menu, ShieldAlert, Sparkles, UploadCloud, X } from 'lucide-react'
+import { FileText, LayoutDashboard, LogOut, Menu, ShieldAlert, Sparkles, UploadCloud, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { useAuth } from '../hooks/authContext'
 import { useInvoices } from '../hooks/invoiceContext'
 import { needsReview } from '../lib/validation'
 
@@ -12,6 +13,7 @@ const NAV = [
 
 export function Layout({ page, children }: { page: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const { user, signOut } = useAuth()
   const { invoices, listUnavailable, showDemo, setShowDemo } = useInvoices()
   const pending = invoices.filter((i) => !i.reviewed_at && needsReview(i, invoices)).length
 
@@ -49,7 +51,18 @@ export function Layout({ page, children }: { page: string; children: ReactNode }
             </a>
           ))}
         </nav>
-        <p className="px-5 py-4 text-xs text-slate-500">AI invoice processing &amp; validation</p>
+        <div className="flex items-center gap-3 border-t border-slate-800 px-4 py-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-violet-600 text-sm font-semibold text-white uppercase">
+            {(user?.name || user?.email || '?').charAt(0)}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-white">{user?.name}</span>
+            <span className="block truncate text-xs text-slate-400">{user?.email}</span>
+          </span>
+          <button type="button" onClick={signOut} aria-label="Sign out" title="Sign out" className="rounded-lg p-2 hover:bg-slate-800 hover:text-white">
+            <LogOut size={18} />
+          </button>
+        </div>
       </aside>
 
       <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">

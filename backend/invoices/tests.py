@@ -4,6 +4,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import fitz
+from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
@@ -24,6 +25,16 @@ def pdf_bytes(text="Invoice AOS-1042"):
     return data
 
 
+def test_user():
+    return User.objects.get_or_create(username="owner@example.com")[0]
+
+
+class SignedInTestCase(APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(test_user())
+
+
 def make_invoice(**overrides):
     """A complete, correct invoice that has been validated."""
     values = {
@@ -34,13 +45,14 @@ def make_invoice(**overrides):
         "tax_amount": Decimal("18.00"),
         "total_amount": Decimal("118.00"),
         "invoice_file": "invoices/test.pdf",
+        "uploaded_by": test_user(),
     }
     values.update(overrides)
     return validate_invoice(Invoice.objects.create(**values))
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
-class UploadTests(APITestCase):
+class UploadTests(SignedInTestCase):
 
     @classmethod
     def tearDownClass(cls):
@@ -156,7 +168,7 @@ class ValidationTests(APITestCase):
         self.assertEqual(invoice.status, "safe")
 
 
-class ReadAndReviewTests(APITestCase):
+class ReadAndReviewTests(SignedInTestCase):
 
     def test_list_is_newest_first_with_line_items(self):
         first = make_invoice()
@@ -206,7 +218,9 @@ class ReadAndReviewTests(APITestCase):
         )
 
     def test_cannot_review_while_processing(self):
-        invoice = Invoice.objects.create(invoice_file="invoices/test.pdf")
+        invoice = Invoice.objects.create(
+            invoice_file="invoices/test.pdf", uploaded_by=test_user()
+        )
 
         response = self.client.post(reverse("invoice-review", args=[invoice.id]))
 

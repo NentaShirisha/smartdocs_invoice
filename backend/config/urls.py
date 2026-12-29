@@ -1,16 +1,12 @@
 from django.contrib import admin
 from django.urls import path, include
-from django.conf import settings
-from django.urls import re_path
-from django.views.static import serve
+from invoices.views import InvoiceFileView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/auth/", include("accounts.urls")),
     path("api/invoices/", include("invoices.urls")),
+    # Uploaded files are only served to the user who uploaded them.
+    path("media/<path:path>", InvoiceFileView.as_view(), name="invoice-file"),
 ]
 
-# The frontend previews uploaded files, also when DEBUG is off. Like the rest
-# of the API, these files are not protected by a login.
-urlpatterns += [
-    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
-]

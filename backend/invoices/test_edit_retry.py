@@ -3,15 +3,14 @@
 from unittest.mock import patch
 
 from django.urls import reverse
-from rest_framework.test import APITestCase
 
 from .models import Invoice
 from .services.gemini_extractor import GeminiExtractionError
 from .services.validation import validate_invoice
-from .tests import make_invoice
+from .tests import SignedInTestCase, make_invoice, test_user
 
 
-class CorrectionTests(APITestCase):
+class CorrectionTests(SignedInTestCase):
 
     def patch_invoice(self, invoice, data):
         return self.client.patch(
@@ -76,16 +75,19 @@ class CorrectionTests(APITestCase):
         self.assertEqual(second.status, "safe")
 
     def test_processing_invoice_cannot_be_edited(self):
-        invoice = Invoice.objects.create(invoice_file="invoices/test.pdf")
+        invoice = Invoice.objects.create(
+            invoice_file="invoices/test.pdf", uploaded_by=test_user()
+        )
 
         self.assertEqual(self.patch_invoice(invoice, {"vendor_name": "A"}).status_code, 409)
 
 
-class RetryTests(APITestCase):
+class RetryTests(SignedInTestCase):
 
     def failed_invoice(self, **overrides):
         values = {
             "invoice_file": "invoices/test.pdf",
+            "uploaded_by": test_user(),
             "extracted_text": "Invoice text",
             "extraction_error": "AI extraction timed out. Review this invoice manually.",
         }

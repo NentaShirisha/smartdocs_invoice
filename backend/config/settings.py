@@ -54,6 +54,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework.authtoken',
+    'accounts',
     'corsheaders',
     'invoices'
 ]
@@ -164,3 +166,11 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 GEMINI_TIMEOUT_SECONDS = 30
 
 TEST_RUNNER = "invoices.test_runner.NoExternalCallsRunner"
+
+# Every API needs a signed-in user unless a view says otherwise.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.ExpiringTokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/min"},
+}
+TOKEN_LIFETIME_DAYS = 7

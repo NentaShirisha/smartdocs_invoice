@@ -74,6 +74,7 @@ def find_original(invoice):
 
     return (
         Invoice.objects.filter(
+            uploaded_by_id=invoice.uploaded_by_id,
             id__lt=invoice.id,
             vendor_name__iexact=vendor,
             invoice_number__iexact=number,

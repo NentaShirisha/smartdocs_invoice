@@ -2,11 +2,11 @@ import logging
 
 from django.db import transaction
 from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -64,41 +64,57 @@ def revalidate_later_matches(invoice, keys):
             query |= Q(vendor_name__iexact=vendor, invoice_number__iexact=number)
     if not query:
         return
-    later = Invoice.objects.filter(query, id__gt=invoice.id).exclude(status="processing")
+    later = Invoice.objects.filter(
+        query, id__gt=invoice.id, uploaded_by_id=invoice.uploaded_by_id
+    ).exclude(status="processing")
     for other in later.order_by("id"):
         validate_invoice(other)
 
 
 def invoice_response(pk, request):
-    invoice = invoice_queryset().get(pk=pk)
+    invoice = invoice_queryset(request.user).get(pk=pk)
     return Response(InvoiceSerializer(invoice, context={"request": request}).data)
 
 
-def invoice_queryset():
-    return Invoice.objects.prefetch_related("line_items").order_by("-created_at", "-id")
+def invoice_queryset(user):
+    """Only the signed-in user's invoices."""
+    return (
+        Invoice.objects.filter(uploaded_by=user)
+        .prefetch_related("line_items")
+        .order_by("-created_at", "-id")
+    )
+
+
+class InvoiceFileView(APIView):
+    def get(self, request, path):
+        invoice = Invoice.objects.filter(uploaded_by=request.user, invoice_file=path).first()
+        if invoice is None:
+            raise Http404
+        try:
+            return FileResponse(invoice.invoice_file.open("rb"))
+        except FileNotFoundError:
+            raise Http404
 
 
 class InvoiceListView(generics.ListAPIView):
     serializer_class = InvoiceSerializer
-    permission_classes = [AllowAny]
 
     def get_queryset(self):
-        return invoice_queryset()
+        return invoice_queryset(self.request.user)
 
 
 class InvoiceDetailView(generics.RetrieveAPIView):
     """GET returns an invoice. PATCH saves a person's corrections."""
 
     serializer_class = InvoiceSerializer
-    authentication_classes = []
-    permission_classes = [AllowAny]
-
     def get_queryset(self):
-        return invoice_queryset()
+        return invoice_queryset(self.request.user)
 
     def patch(self, request, pk):
         with transaction.atomic():
-            invoice = get_object_or_404(Invoice.objects.select_for_update(), pk=pk)
+            invoice = get_object_or_404(
+                Invoice.objects.select_for_update(), pk=pk, uploaded_by=request.user
+            )
 
             if invoice.status == "processing":
                 return Response(
@@ -128,13 +144,12 @@ class InvoiceDetailView(generics.RetrieveAPIView):
 class InvoiceRetryView(APIView):
     """Run extraction again for an invoice whose extraction failed."""
 
-    authentication_classes = []
-    permission_classes = [AllowAny]
-
     def post(self, request, pk):
         # Claim the invoice first so two clicks cannot run two extractions.
         with transaction.atomic():
-            invoice = get_object_or_404(Invoice.objects.select_for_update(), pk=pk)
+            invoice = get_object_or_404(
+                Invoice.objects.select_for_update(), pk=pk, uploaded_by=request.user
+            )
 
             if not invoice.can_retry_extraction:
                 return Response(
@@ -155,14 +170,11 @@ class InvoiceRetryView(APIView):
 class InvoiceReviewView(APIView):
     """Record that a person checked the invoice. This does not approve payment."""
 
-    # No login exists yet; skipping session auth avoids CSRF failures for
-    # anyone who is also signed in to Django admin.
-    authentication_classes = []
-    permission_classes = [AllowAny]
-
     def post(self, request, pk):
         with transaction.atomic():
-            invoice = get_object_or_404(Invoice.objects.select_for_update(), pk=pk)
+            invoice = get_object_or_404(
+                Invoice.objects.select_for_update(), pk=pk, uploaded_by=request.user
+            )
 
             if invoice.status == "processing":
                 return Response(
@@ -180,15 +192,12 @@ class InvoiceReviewView(APIView):
 
 class InvoiceUploadView(generics.CreateAPIView):
 
-    queryset = Invoice.objects.all()
     serializer_class = InvoiceUploadSerializer
 
-    authentication_classes = []
     parser_classes = [MultiPartParser, FormParser]
-    permission_classes = [AllowAny]
 
     def perform_create(self, serializer):
-        invoice = serializer.save(status="processing")
+        invoice = serializer.save(status="processing", uploaded_by=self.request.user)
 
         run_extraction(invoice)
 
