@@ -1,6 +1,7 @@
 """Scans, images and discounted invoices. Gemini is always mocked."""
 
 import io
+import os
 import shutil
 import tempfile
 from decimal import Decimal
@@ -12,7 +13,7 @@ from django.test import override_settings
 from django.urls import reverse
 from PIL import Image
 
-from .models import InvoiceLineItem
+from .models import Invoice, InvoiceLineItem
 from .services.validation import validate_invoice
 from .tests import SignedInTestCase, make_invoice, pdf_bytes
 
@@ -125,3 +126,21 @@ class DiscountTests(SignedInTestCase):
 
         self.assertEqual(ok.status, "safe")
         self.assertEqual(bad.status, "review")
+
+
+@override_settings(MEDIA_ROOT=MEDIA, GEMINI_API_KEY="")
+class WipedDiskTests(SignedInTestCase):
+
+    def test_file_is_restored_from_the_database(self):
+        content = pdf_bytes("Invoice A-1")
+        file = SimpleUploadedFile("a.pdf", content, content_type="application/pdf")
+        data = self.client.post(
+            reverse("invoice-upload"), {"invoice_file": file}, format="multipart"
+        ).data
+        invoice = Invoice.objects.get(pk=data["id"])
+        os.remove(invoice.invoice_file.path)
+
+        response = self.client.get(f"/media/{invoice.invoice_file.name}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), content)

@@ -108,3 +108,12 @@ class InvoiceLineItem(models.Model):
 
     def __str__(self):
         return self.description
+
+
+class InvoiceFile(models.Model):
+    """A copy of the upload, because free hosting wipes the disk on redeploy."""
+
+    invoice = models.OneToOneField(
+        Invoice, on_delete=models.CASCADE, related_name="stored_file"
+    )
+    content = models.BinaryField()

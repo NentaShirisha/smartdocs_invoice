@@ -16,6 +16,7 @@ from .serializers import (
     InvoiceSerializer,
     InvoiceUploadSerializer,
 )
+from .services.file_storage import ensure_file, store_file
 from .services.gemini_extractor import GeminiExtractionError, extract_into
 from .services.text_extractor import extract_invoice_text
 from .services.validation import validate_invoice
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 def run_extraction(invoice):
     """Read the file, extract fields with AI, then validate. Never raises for bad files."""
     readable = True
+    ensure_file(invoice)
     if not invoice.extracted_text:
         try:
             # PostgreSQL text columns cannot hold NUL characters.
@@ -87,7 +89,7 @@ def invoice_queryset(user):
 class InvoiceFileView(APIView):
     def get(self, request, path):
         invoice = Invoice.objects.filter(uploaded_by=request.user, invoice_file=path).first()
-        if invoice is None:
+        if invoice is None or not ensure_file(invoice):
             raise Http404
         try:
             return FileResponse(invoice.invoice_file.open("rb"))
@@ -197,6 +199,7 @@ class InvoiceUploadView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         invoice = serializer.save(status="processing", uploaded_by=self.request.user)
+        store_file(invoice)
 
         run_extraction(invoice)
 
