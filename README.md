@@ -126,7 +126,7 @@ Tests (Gemini is mocked): `python manage.py test`
 
 I set the requirements, tried the application, reported what failed and decided what to change.
 
-**Transcripts:** _add links or files here_
+
 
 ## What I'd do next with more time
 
@@ -137,4 +137,4 @@ I set the requirements, tried the application, reported what failed and decided 
 5. Move files to object storage; add pagination and upload rate limits.
 6. Export reviewed invoices to the payment system, with a separate approval step.
 
-## Demo: _add a 3–5 minute video link_
+## Demo: https://drive.google.com/file/d/1Nu2QeaYNklHx6z9wkyYXb1BxQG-5hSOR/view?usp=drive_link
